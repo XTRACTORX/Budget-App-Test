@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Budget borsa di studio</title>
+<meta name="claude:search" content="App per gestire i soldi di una borsa di studio dal telefono. Si registrano spese quotidiane, acquisti, entrate e spese future; mostra quanto resta oggi, il fondo a lungo termine, il risparmio e la media giornaliera. Budget planner per studenti.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3f1;--card:#fff;--ink:#12302b;--mute:#566d68;--line:#cbd9d5;--go:#0f7a63;--bad:#b4442c;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1d1a;--card:#162a26;--ink:#e6f1ee;--mute:#9bb4ae;--line:#2c4640;--go:#4fc7a8;--bad:#f08a72;--on:#08201a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1d1a;--card:#162a26;--ink:#e6f1ee;--mute:#9bb4ae;--line:#2c4640;--go:#4fc7a8;--bad:#f08a72;--on:#08201a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:30rem;margin:auto;padding:1rem}
+h1,.big,b.n{font-family:"Bricolage Grotesque",system-ui,sans-serif}
+h1{font-size:1.1rem;margin:0}
+.big{font-size:3.6rem;font-weight:800;line-height:1.1}
+.meter{height:14px;background:var(--line);border-radius:7px;overflow:hidden;margin:.4rem 0 1rem}
+.meter i{display:block;height:100%;background:var(--go)}
+dl{display:grid;grid-template-columns:1fr auto;gap:.35rem;margin:0}
+dd{margin:0;text-align:right;font-weight:700}
+section,details{background:var(--card);border-radius:12px;padding:.9rem;margin-top:.8rem}
+summary{font-weight:700;cursor:pointer}
+label{display:block;font-size:.85rem;color:var(--mute);margin-top:.6rem}
+input,select,button,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.6rem;width:100%;min-width:0}
+button.main{background:var(--go);color:var(--on);border:0;font-weight:700;margin-top:.7rem}
+.row{display:flex;gap:.5rem}
+li{display:flex;gap:.5rem;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:.4rem 0}
+li button{width:auto;padding:.3rem .6rem;font-size:.85rem}
+ul{list-style:none;margin:.5rem 0 0;padding:0}
+.bad{color:var(--bad)}.mute{color:var(--mute);font-size:.85rem}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+</style>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0f7a63">
+</head>
+<body>
+<main>
+<h1>Oggi ti restano</h1>
+<div class="big" id="today">–</div>
+<div class="meter"><i id="bar"></i></div>
+<dl>
+<dt>Fondo lungo termine libero</dt><dd id="free"></dd>
+<dt>Messo da parte per spese future</dt><dd id="res"></dd>
+<dt>Risparmio</dt><dd id="sav"></dd>
+<dt>Media quotidiana</dt><dd id="avg"></dd>
+<dt>Giorni rimasti</dt><dd id="days"></dd>
+</dl>
+<p id="warn" class="bad"></p>
+<p id="status" class="mute">Carico i dati…</p>
+<fieldset id="fs" disabled>
+<section>
+<label for="type">Cosa registri</label>
+<select id="type"><option value="day">Spesa quotidiana</option><option value="buy">Acquisto particolare (dal fondo)</option><option value="in">Entrata</option></select>
+<div class="row">
+<div><label for="amt">Euro</label><input id="amt" inputmode="decimal"></div>
+<div><label for="date">Giorno</label><input id="date" type="date"></div>
+</div>
+<label for="note">Nota (facoltativa)</label><input id="note">
+<button class="main" id="add">Registra</button>
+<ul id="moves"></ul>
+</section>
+<details>
+<summary>Spese fisse mensili</summary>
+<label for="fname">Cosa</label><input id="fname">
+<div class="row">
+<div><label for="famt">Euro al mese</label><input id="famt" inputmode="decimal"></div>
+<div><label for="fdate">Prossima scadenza</label><input id="fdate" type="date"></div>
+</div>
+<button class="main" id="fadd">Aggiungi spesa fissa</button>
+<ul id="fixed"></ul>
+</details>
+<details>
+<summary>Spese future</summary>
+<label for="pname">Cosa</label><input id="pname">
+<div class="row">
+<div><label for="pamt">Stima in euro</label><input id="pamt" inputmode="decimal"></div>
+<div><label for="psure">Quanto è sicura</label><select id="psure"><option>certa</option><option>forse</option></select></div>
+</div>
+<button class="main" id="padd">Metti da parte</button>
+<ul id="plans"></ul>
+</details>
+<details id="set">
+<summary>Impostazioni del piano</summary>
+<label for="money">Soldi a disposizione all’inizio (€)</label><input id="money" data-n inputmode="decimal">
+<label for="save">Quanto risparmiare (€, anche 0)</label><input id="save" data-n inputmode="decimal">
+<label for="cap">Tetto giornaliero (€)</label><input id="cap" data-n inputmode="decimal">
+<label for="start">Inizio del piano</label><input id="start" type="date">
+<label for="end">Deve durare fino al</label><input id="end" type="date">
+</details>
+<details>
+<summary>Stima dopo la seconda rata</summary>
+<label for="next">Saldo che ti aspetti (€)</label><input id="next" data-n inputmode="decimal">
+<p id="year" class="mute"></p>
+</details>
+<details>
+<summary>Esporta e importa i dati</summary>
+<label for="backup">Testo di backup</label><textarea id="backup" rows="5"></textarea>
+<button class="main" id="exp">Esporta e copia</button>
+<button class="main" id="imp">Importa dal testo</button>
+<p id="bmsg" class="mute"></p>
+</details>
+</fieldset>
+<p class="mute">Un giorno senza spese registrate conta come 0 €.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const span=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5)+1;
+const eur=n=>n.toLocaleString('it-IT',{style:'currency',currency:'EUR'});
+const num=v=>{const n=parseFloat(String(v).replace(',','.'));return n>0?Math.round(n*100)/100:0};
+let S={money:0,save:0,cap:0,next:0,start:iso(new Date()),end:'2027-07-31',moves:[],plans:[],fixed:[]};
+const month=(d,dom)=>{let [y,m]=d.split('-').map(Number);m++;if(m>12){m=1;y++}const g=Math.min(dom,new Date(y,m,0).getDate());return y+'-'+String(m).padStart(2,'0')+'-'+String(g).padStart(2,'0')};
+function due(){const t=iso(new Date());let n=0;for(const f of S.fixed)while(f.next<=t){S.moves.push({id:f.id+Date.parse(f.next),type:'buy',amt:f.amt,date:f.next,note:f.name});f.next=month(f.next,f.dom);n++}return n}
+function paid(li,p){const b=document.createElement('button');b.textContent='Pagata';b.onclick=()=>{const i=document.createElement('input'),ok=document.createElement('button');i.inputMode='decimal';i.value=p.amt;i.setAttribute('aria-label','Cifra pagata in euro');ok.textContent='Conferma';ok.onclick=()=>{const a=num(i.value);if(!a)return;S.plans=S.plans.filter(x=>x.id!==p.id);S.moves.push({id:Date.now(),type:'buy',amt:a,date:iso(new Date()),note:p.name});save()};li.replaceChildren(i,ok)};li.insertBefore(b,li.lastChild);return li}
+let ref=null,dirty=false,busy=false;
+const KEY='budget-borsa';
+async function flush(){
+ if(!ref||busy)return;busy=true;
+ while(dirty){dirty=false;try{await ref.set(S);$('status').textContent='Salvato'}catch(e){$('status').textContent='Salvataggio non riuscito: riprova con la prossima modifica.';break}}
+ busy=false;
+}
+function save(){if(ref){dirty=true;flush()}else{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}render()}
+function item(list,arr,text){
+ const li=document.createElement('li'),s=document.createElement('span'),b=document.createElement('button');
+ s.textContent=text(arr);b.textContent='Elimina';
+ b.onclick=()=>{if(b.textContent==='Elimina'){b.textContent='Sicuro?';return}S[list]=S[list].filter(x=>x.id!==arr.id);save()};
+ li.append(s,b);return li;
+}
+function render(){
+ const t=iso(new Date()),sum=a=>a.reduce((n,x)=>n+x.amt,0);
+ const inPlan=S.moves.filter(m=>m.date>=S.start&&m.date<=t);
+ const day=inPlan.filter(m=>m.type==='day'),spent=sum(day),todaySpent=sum(day.filter(m=>m.date===t));
+ const buy=sum(inPlan.filter(m=>m.type==='buy')),inc=sum(inPlan.filter(m=>m.type==='in'));
+ const from=t<S.start?S.start:t,left=Math.max(0,span(from,S.end));
+ const todayLeft=S.cap-todaySpent,running=t>=S.start&&t<=S.end;
+ const reserved=running?Math.max(todayLeft,0)+S.cap*(left-1):S.cap*left;
+ const res=sum(S.plans)+S.fixed.reduce((n,f)=>{for(let d=f.next;d<=S.end;d=month(d,f.dom))n+=f.amt;return n},0);
+ const free=S.money+inc-S.save-spent-buy-reserved-res;
+ let past=Math.max(0,span(S.start,t));if(past>1&&!todaySpent)past--;
+ $('today').textContent=eur(running?todayLeft:0);
+ $('today').className='big'+(todayLeft<0?' bad':'');
+ $('bar').style.width=(running&&S.cap?Math.max(0,Math.min(1,todayLeft/S.cap))*100:0)+'%';
+ $('free').textContent=eur(free);$('free').className=free<0?'bad':'';
+ $('res').textContent=eur(res);$('sav').textContent=eur(S.save);
+ $('avg').textContent=past?eur(spent/past):'–';$('days').textContent=left;
+ const max=left?Math.max(0,(S.money+inc-S.save-spent-buy-res+todaySpent*(running?1:0))/left):0;
+ $('warn').textContent=!S.money?'Per iniziare apri “Impostazioni del piano” e inserisci le cifre.':free<0?'Così non arrivi alla data: il tetto sostenibile è circa '+eur(Math.floor(max*100)/100)+' al giorno, oppure riduci il risparmio.':'';
+ for(const k of ['money','save','cap','next','start','end'])if(document.activeElement!==$(k))$(k).value=S[k]||'';
+ const names={day:'quotidiana',buy:'acquisto',in:'entrata'};
+ $('moves').replaceChildren(...[...S.moves].sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id).slice(0,15).map(m=>item('moves',m,m=>m.date.slice(8)+'/'+m.date.slice(5,7)+' '+names[m.type]+', '+eur(m.amt)+(m.note?' ('+m.note+')':''))));
+ $('plans').replaceChildren(...S.plans.map(p=>paid(item('plans',p,p=>p.name+', '+eur(p.amt)+' ('+p.sure+')'),p)));
+ $('fixed').replaceChildren(...S.fixed.map(f=>item('fixed',f,f=>f.name+', '+eur(f.amt)+', prossima il '+f.next.split('-').reverse().join('/'))));
+ const after=span(S.end,'2027-12-31')-1;
+ $('year').textContent=S.next&&after>0?'Dopo il '+S.end.split('-').reverse().join('/')+' fino al 31/12/2027 sono circa '+eur(S.next/after)+' al giorno, tutto compreso.':'Inserisci il saldo per vedere quanto vale al giorno fino a dicembre 2027.';
+}
+$('add').onclick=()=>{const a=num($('amt').value);if(!a)return;S.moves.push({id:Date.now(),type:$('type').value,amt:a,date:$('date').value||iso(new Date()),note:$('note').value.trim()});$('amt').value=$('note').value='';$('date').value=iso(new Date());save()};
+$('fadd').onclick=()=>{const a=num($('famt').value),d=$('fdate').value;if(!a||!d)return;S.fixed.push({id:Date.now(),name:$('fname').value.trim()||'Spesa fissa',amt:a,next:d,dom:Number(d.slice(8))});$('famt').value=$('fname').value=$('fdate').value='';due();save()};
+$('exp').onclick=async()=>{const x=$('backup');x.value=JSON.stringify(S);x.select();try{await navigator.clipboard.writeText(x.value);$('bmsg').textContent='Copiato: incollalo in un posto sicuro.'}catch(e){$('bmsg').textContent='Seleziona tutto il testo e copialo.'}};
+$('imp').onclick=()=>{const b=$('imp');let d;try{d=JSON.parse($('backup').value);if(!Array.isArray(d.moves)||!Array.isArray(d.plans))throw 0}catch(e){$('bmsg').textContent='Testo non valido: incolla il backup completo.';return}if(b.textContent!=='Sicuro? Sostituisce i dati'){b.textContent='Sicuro? Sostituisce i dati';return}b.textContent='Importa dal testo';Object.assign(S,{fixed:[]},d);due();save();$('bmsg').textContent='Dati importati.'};
+$('padd').onclick=()=>{const a=num($('pamt').value);if(!a)return;S.plans.push({id:Date.now(),name:$('pname').value.trim()||'Spesa',amt:a,sure:$('psure').value});$('pamt').value=$('pname').value='';save()};
+for(const k of ['money','save','cap','next','start','end'])$(k).onchange=e=>{S[k]=e.target.hasAttribute('data-n')?num(e.target.value):e.target.value||S[k];save()};
+let shown=iso(new Date());$('date').value=shown;
+function newDay(){const t=iso(new Date());if(t===shown)return;shown=t;$('date').value=t;if(!$('fs').disabled&&due())save();else render()}
+document.addEventListener('visibilitychange',newDay);setInterval(newDay,60000);
+function ready(msg){$('fs').disabled=false;$('status').textContent=msg;if(due())save();else render()}
+(async()=>{
+ const db=window.claude?await window.claude.use('db'):null;
+ const user=db?await window.claude.use('user'):null;
+ if(!user){try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)))}catch(e){}ready('Dati salvati solo su questo dispositivo.');return}
+ const timer=setTimeout(()=>{$('status').textContent='Non riesco a leggere i dati: riapri la pagina.'},10000);
+ try{
+  const r=db.doc('data/users/'+await user.id()+'/budget');
+  const snap=await r.get();
+  if(!snap.exists&&snap.metadata&&snap.metadata.fromCache)throw 0;
+  if(snap.exists)Object.assign(S,JSON.parse(JSON.stringify(snap.data())));
+  ref=r;clearTimeout(timer);ready('Dati salvati nel tuo spazio privato.');
+ }catch(e){clearTimeout(timer);$('status').textContent='Non riesco a leggere i dati: riapri la pagina.'}
+})();
+render();
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');navigator.storage&&navigator.storage.persist&&navigator.storage.persist();</script>
+</body>
+</html>
